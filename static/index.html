@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NER & POS Tagging - AI Model Demo</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+    <!-- Background gradient -->
+    <div class="gradient-bg"></div>
+    
+    <!-- Main Container -->
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-content">
+                <h1 class="title">
+                    <span class="gradient-text">NER & POS Tagging</span>
+                </h1>
+                <p class="subtitle">Advanced Natural Language Processing with BiLSTM-CRF Models</p>
+            </div>
+            <div class="model-status" id="modelStatus">
+                <div class="status-indicator">
+                    <span class="status-dot"></span>
+                    <span class="status-text">Loading models...</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Input Section -->
+        <section class="input-section glass-card">
+            <h2 class="section-title">Enter Your Text</h2>
+            <div class="input-wrapper">
+                <textarea 
+                    id="textInput" 
+                    class="text-input" 
+                    placeholder="Type or paste your text here... (e.g., Apple Inc. is located in California)"
+                    rows="4"
+                ></textarea>
+                <div class="input-actions">
+                    <button id="analyzeBtn" class="btn btn-primary">
+                        <span class="btn-icon">✨</span>
+                        Analyze Text
+                    </button>
+                    <button id="clearBtn" class="btn btn-secondary">
+                        <span class="btn-icon">🗑️</span>
+                        Clear
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Example sentences -->
+            <div class="examples">
+                <h3 class="examples-title">Try these examples:</h3>
+                <div class="example-tags">
+                    <button class="example-tag" data-example="Apple Inc. is located in California">Apple Inc. example</button>
+                    <button class="example-tag" data-example="Barack Obama was the president of the United States">Barack Obama example</button>
+                    <button class="example-tag" data-example="Google headquarters is in Mountain View, California">Google example</button>
+                    <button class="example-tag" data-example="Microsoft was founded by Bill Gates and Paul Allen">Microsoft example</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Loading Spinner -->
+        <div id="loadingSpinner" class="loading-spinner" style="display: none;">
+            <div class="spinner"></div>
+            <p>Analyzing your text...</p>
+        </div>
+
+        <!-- Results Section -->
+        <div id="resultsContainer" style="display: none;">
+            <!-- POS Tagging Results -->
+            <section class="results-section glass-card">
+                <h2 class="section-title">
+                    <span class="icon">🏷️</span>
+                    Part-of-Speech Tagging
+                </h2>
+                <div id="posResults" class="results-content"></div>
+            </section>
+
+            <!-- NER Results Comparison -->
+            <section class="results-section glass-card">
+                <h2 class="section-title">
+                    <span class="icon">🎯</span>
+                    Named Entity Recognition
+                </h2>
+                
+                <!-- Model Toggle -->
+                <div class="model-toggle">
+                    <button class="toggle-btn active" data-model="ner">
+                        Standard NER Model
+                    </button>
+                    <button class="toggle-btn" data-model="ner_pos">
+                        NER + POS Model
+                    </button>
+                </div>
+
+                <!-- NER Results for both models -->
+                <div class="ner-results-container">
+                    <div id="nerResults" class="ner-result-panel active"></div>
+                    <div id="nerPosResults" class="ner-result-panel"></div>
+                </div>
+            </section>
+
+            <!-- Entity Legend -->
+            <section class="legend glass-card">
+                <h3 class="legend-title">Entity Types</h3>
+                <div class="legend-items">
+                    <div class="legend-item">
+                        <span class="entity-badge entity-per">PER</span>
+                        <span class="legend-text">Person</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="entity-badge entity-org">ORG</span>
+                        <span class="legend-text">Organization</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="entity-badge entity-loc">LOC</span>
+                        <span class="legend-text">Location</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="entity-badge entity-o">O</span>
+                        <span class="legend-text">Other</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Detailed Comparison Table -->
+            <section class="comparison-section glass-card">
+                <h2 class="section-title">
+                    <span class="icon">📊</span>
+                    Detailed Comparison
+                </h2>
+                <div class="table-wrapper">
+                    <table id="comparisonTable" class="comparison-table">
+                        <thead>
+                            <tr>
+                                <th>Token</th>
+                                <th>POS Tag</th>
+                                <th>Standard NER</th>
+                                <th>NER + POS</th>
+                            </tr>
+                        </thead>
+                        <tbody id="comparisonTableBody"></tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <p>Powered by BiLSTM-CRF Models with FastText Embeddings</p>
+        <p class="footer-note">Built with PyTorch & Flask</p>
+    </footer>
+
+    <script src="script.js"></script>
+</body>
+</html>
