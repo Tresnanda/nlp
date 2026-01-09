@@ -29,26 +29,34 @@ class BiLSTM_CRF(nn.Module):
         else:
             self.embedding = nn.Embedding(vocab_size, embedding_dim, padding_idx=pad_idx)
         
-        # Character embeddings
-        self.char_embedding = nn.Embedding(char_vocab_size, char_embedding_dim,
-                                          padding_idx=char_pad_idx)
+        # Character encoder
+        class CharEncoder(nn.Module):
+            def __init__(self, char_vocab_size, char_embedding_dim, char_hidden_dim, char_pad_idx):
+                super(CharEncoder, self).__init__()
+                self.embedding = nn.Embedding(char_vocab_size, char_embedding_dim, padding_idx=char_pad_idx)
+                self.lstm = nn.LSTM(char_embedding_dim, char_hidden_dim // 2,
+                                   num_layers=1, bidirectional=True, batch_first=True)
+            
+            def forward(self, char_ids):
+                batch_size, seq_len, max_word_len = char_ids.size()
+                char_embeds = self.embedding(char_ids)
+                char_embeds = char_embeds.view(batch_size * seq_len, max_word_len, -1)
+                _, (char_hidden, _) = self.lstm(char_embeds)
+                char_features = torch.cat([char_hidden[-2], char_hidden[-1]], dim=1)
+                return char_features.view(batch_size, seq_len, -1)
         
-        # Character-level LSTM
-        self.char_lstm = nn.LSTM(char_embedding_dim, char_hidden_dim // 2,
-                                num_layers=1, bidirectional=True,
-                                batch_first=True)
+        self.char_encoder = CharEncoder(char_vocab_size, char_embedding_dim, char_hidden_dim, char_pad_idx)
         
         # Combined input size
         combined_embedding_dim = embedding_dim + char_hidden_dim
         
-        # BiLSTM
+        # BiLSTM - only 1 layer for the main LSTM
         self.lstm = nn.LSTM(combined_embedding_dim, hidden_dim // 2,
-                           num_layers=num_layers,
-                           bidirectional=True, batch_first=True,
-                           dropout=dropout if num_layers > 1 else 0)
+                           num_layers=1,
+                           bidirectional=True, batch_first=True)
         
         self.dropout = nn.Dropout(dropout)
-        self.hidden2tag = nn.Linear(hidden_dim, tagset_size)
+        self.fc = nn.Linear(hidden_dim, tagset_size)
         self.crf = CRF(tagset_size, batch_first=True)
     
     def forward(self, sentences, char_ids, tags=None, mask=None):
@@ -56,15 +64,8 @@ class BiLSTM_CRF(nn.Module):
         word_embeds = self.embedding(sentences)
         word_embeds = self.dropout(word_embeds)
         
-        # Character embeddings
-        batch_size, seq_len, max_word_len = char_ids.size()
-        char_embeds = self.char_embedding(char_ids)
-        char_embeds = char_embeds.view(batch_size * seq_len, max_word_len, -1)
-        
-        # Character LSTM
-        char_lstm_out, (char_hidden, _) = self.char_lstm(char_embeds)
-        char_features = torch.cat([char_hidden[-2], char_hidden[-1]], dim=1)
-        char_features = char_features.view(batch_size, seq_len, -1)
+        # Character features
+        char_features = self.char_encoder(char_ids)
         char_features = self.dropout(char_features)
         
         # Concatenate word and character features
@@ -75,7 +76,7 @@ class BiLSTM_CRF(nn.Module):
         lstm_out = self.dropout(lstm_out)
         
         # Linear projection
-        emissions = self.hidden2tag(lstm_out)
+        emissions = self.fc(lstm_out)
         
         if tags is not None:
             if mask is None:
@@ -267,8 +268,11 @@ class ModelLoader:
             self.pos2idx = vocab_data['tag2idx']
             self.idx2pos = vocab_data['idx2tag']
         
-        # Recreate model
-        # Handle character padding token (might be <CPAD> or <PAD>)
+        # Recreate model with CORRECT dimensions from checkpoint analysis
+        # char_encoder.embedding: [84, 30] -> char_embedding_dim=30
+        # char_encoder.lstm hidden: [100, 25] -> char_hidden=25 each direction, total 50
+        # Combined input: 300 (word) + 50 (char) = 350
+        # fc.weight: [49, 256] -> hidden_dim=256
         char_pad_token = '<CPAD>' if '<CPAD>' in self.char2idx else '<PAD>'
         
         self.pos_model = BiLSTM_CRF(
@@ -276,10 +280,10 @@ class ModelLoader:
             tagset_size=len(self.pos2idx),
             embedding_dim=300,
             char_vocab_size=len(self.char2idx),
-            char_embedding_dim=50,
-            char_hidden_dim=100,
-            hidden_dim=512,
-            num_layers=2,
+            char_embedding_dim=30,   # Confirmed!
+            char_hidden_dim=50,      # Bidirectional: 25 each way
+            hidden_dim=256,          # Confirmed!
+            num_layers=1,
             dropout=0.5,
             pad_idx=self.word2idx['<PAD>'],
             char_pad_idx=self.char2idx[char_pad_token]
